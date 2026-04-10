@@ -1,0 +1,239 @@
+services:
+  auth:
+    build:
+      context: .
+      dockerfile: authentication/Dockerfile
+    environment:
+      - DB_PATH=/data/users.db
+      - TUTOR_CODE=tutor1234
+    volumes:
+      - auth_data:/data
+    ports:
+      - "50051:50051"
+
+  avail:
+    build:
+      context: .
+      dockerfile: availability/Dockerfile
+    environment:
+      - AVAIL_DB_PATH=/data/slots.db
+      - AUTH_ADDR=auth:50051
+    depends_on:
+      - auth
+    volumes:
+      - availability_data:/data
+    ports:
+      - "50052:50052"
+
+  logging_service:
+    build:
+      context: .
+      dockerfile: logging_service/Dockerfile
+    ports:
+      - "50054:50054"
+    volumes:
+      - logdata:/data
+
+  mailhog:
+    image: mailhog/mailhog
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+  notif:
+    build:
+      context: .
+      dockerfile: notification/Dockerfile
+    environment:
+      - PORT=50056
+      - SMTP_HOST=mailhog
+      - SMTP_PORT=1025
+      - SMTP_FROM=no-reply@tutoring.local
+    ports:
+      - "50056:50056"
+    depends_on:
+      - mailhog
+
+  raft1:
+    build:
+      context: .
+      dockerfile: raft_node/Dockerfile
+    environment:
+      - NODE_ID=raft1
+      - PORT=60051
+      - PEERS=raft2:60052,raft3:60053,raft4:60054,raft5:60055
+      - AUTH_ADDR=auth:50051
+      - AVAIL_ADDR=avail:50052
+      - NOTIF_ADDR=notif:50056
+      - LOGGING_HOST=logging_service:50054
+      - APPT_DB_PATH=/data/appointments.db
+      - RAFT_STATE_DIR=/raftdata
+    volumes:
+      - apptdata:/data
+      - raft1data:/raftdata
+    depends_on:
+      - auth
+      - avail
+      - notif
+      - logging_service
+    ports:
+      - "60051:60051"
+
+  raft2:
+    build:
+      context: .
+      dockerfile: raft_node/Dockerfile
+    environment:
+      - NODE_ID=raft2
+      - PORT=60052
+      - PEERS=raft1:60051,raft3:60053,raft4:60054,raft5:60055
+      - AUTH_ADDR=auth:50051
+      - AVAIL_ADDR=avail:50052
+      - NOTIF_ADDR=notif:50056
+      - LOGGING_HOST=logging_service:50054
+      - APPT_DB_PATH=/data/appointments.db
+      - RAFT_STATE_DIR=/raftdata
+    volumes:
+      - apptdata:/data
+      - raft2data:/raftdata
+    depends_on:
+      - auth
+      - avail
+      - notif
+      - logging_service
+    ports:
+      - "60052:60052"
+
+  raft3:
+    build:
+      context: .
+      dockerfile: raft_node/Dockerfile
+    environment:
+      - NODE_ID=raft3
+      - PORT=60053
+      - PEERS=raft1:60051,raft2:60052,raft4:60054,raft5:60055
+      - AUTH_ADDR=auth:50051
+      - AVAIL_ADDR=avail:50052
+      - NOTIF_ADDR=notif:50056
+      - LOGGING_HOST=logging_service:50054
+      - APPT_DB_PATH=/data/appointments.db
+      - RAFT_STATE_DIR=/raftdata
+    volumes:
+      - apptdata:/data
+      - raft3data:/raftdata
+    depends_on:
+      - auth
+      - avail
+      - notif
+      - logging_service
+    ports:
+      - "60053:60053"
+
+  raft4:
+    build:
+      context: .
+      dockerfile: raft_node/Dockerfile
+    environment:
+      - NODE_ID=raft4
+      - PORT=60054
+      - PEERS=raft1:60051,raft2:60052,raft3:60053,raft5:60055
+      - AUTH_ADDR=auth:50051
+      - AVAIL_ADDR=avail:50052
+      - NOTIF_ADDR=notif:50056
+      - LOGGING_HOST=logging_service:50054
+      - APPT_DB_PATH=/data/appointments.db
+      - RAFT_STATE_DIR=/raftdata
+    volumes:
+      - apptdata:/data
+      - raft4data:/raftdata
+    depends_on:
+      - auth
+      - avail
+      - notif
+      - logging_service
+    ports:
+      - "60054:60054"
+
+  raft5:
+    build:
+      context: .
+      dockerfile: raft_node/Dockerfile
+    environment:
+      - NODE_ID=raft5
+      - PORT=60055
+      - PEERS=raft1:60051,raft2:60052,raft3:60053,raft4:60054
+      - AUTH_ADDR=auth:50051
+      - AVAIL_ADDR=avail:50052
+      - NOTIF_ADDR=notif:50056
+      - LOGGING_HOST=logging_service:50054
+      - APPT_DB_PATH=/data/appointments.db
+      - RAFT_STATE_DIR=/raftdata
+    volumes:
+      - apptdata:/data
+      - raft5data:/raftdata
+    depends_on:
+      - auth
+      - avail
+      - notif
+      - logging_service
+    ports:
+      - "60055:60055"
+
+  create_service:
+    build:
+      context: .
+      dockerfile: create_service/Dockerfile
+    ports:
+      - "50053:50053"
+    environment:
+      - RAFT_ENTRY_ADDR=raft1:60051
+      - CREATE_NODE_ID=create_service
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - raft1
+      - raft2
+      - raft3
+      - raft4
+      - raft5
+
+  modify_service:
+    build:
+      context: .
+      dockerfile: modify_service/Dockerfile
+    ports:
+      - "50055:50055"
+    environment:
+      - LOGGING_HOST=logging_service:50054
+      - APPT_DB_PATH=/data/appointments.db
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - apptdata:/data
+    depends_on:
+      - logging_service
+
+  rating_service:
+    build:
+      context: .
+      dockerfile: rating_service/Dockerfile
+    ports:
+      - "50057:50057"
+    environment:
+      - RATING_DB_PATH=/data/rating.db
+      - PYTHONUNBUFFERED=1
+      - AUTH_ADDR=auth:50051
+    volumes:
+      - ratingdata:/data
+    depends_on:
+      - auth
+
+volumes:
+  auth_data:
+  availability_data:
+  logdata:
+  apptdata:
+  ratingdata:
+  raft1data:
+  raft2data:
+  raft3data:
+  raft4data:
+  raft5data:

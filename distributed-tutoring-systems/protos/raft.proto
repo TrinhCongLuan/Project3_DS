@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package raft;
+
+service RaftNodeService {
+  rpc RequestVote (RequestVoteRequest) returns (RequestVoteReply);
+  rpc AppendEntries (AppendEntriesRequest) returns (AppendEntriesReply);
+  rpc ClientCommand (ClientCommandRequest) returns (ClientCommandReply);
+}
+
+message LogEntry {
+  int32 term = 1;
+  int32 index = 2;
+  string command_id = 3;
+  string operation = 4;
+  string token = 5;
+  int64 slot_id = 6;
+  string tutor_username = 7;
+}
+
+message RequestVoteRequest {
+  int32 term = 1;
+  string candidate_id = 2;
+}
+
+message RequestVoteReply {
+  int32 term = 1;
+  bool vote_granted = 2;
+  string node_id = 3;
+}
+
+message AppendEntriesRequest {
+  int32 term = 1;
+  string leader_id = 2;
+  repeated LogEntry full_log = 3;
+  int32 commit_index = 4;
+}
+
+message AppendEntriesReply {
+  int32 term = 1;
+  bool success = 2;
+  string node_id = 3;
+}
+
+message ClientCommandRequest {
+  string client_id = 1;
+  string command_id = 2;
+  string operation = 3;
+  string token = 4;
+  int64 slot_id = 5;
+  string tutor_username = 6;
+  bool forwarded = 7;
+}
+
+message ClientCommandReply {
+  bool success = 1;
+  string leader_id = 2;
+  string message = 3;
+  string appointment_id = 4;
+  string student_username = 5;
+  string tutor_username = 6;
+  string start_time = 7;
+  string end_time = 8;
+  string status = 9;
+  int64 slot_id = 10;
+}
